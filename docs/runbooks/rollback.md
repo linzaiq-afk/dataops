@@ -126,9 +126,9 @@ python ingestion/load_inventory.py --batch-id inventory_2026-12-07
 
 ## 3. Пересчёт данных за день
 
-Сейчас в dbt реализован только слой STAGING (`stg_orders`), CORE и MART
-ещё не созданы. Поэтому «пересчёт mart за день» на текущем этапе означает
-пересборку STAGING из исправленного RAW.
+Сейчас в dbt реализован только слой STAGING (`stg_orders`, `stg_customers`,
+`stg_returns`), CORE и MART ещё не созданы. Поэтому «пересчёт mart за день»
+на текущем этапе означает пересборку STAGING из исправленного RAW.
 
 1. Убедитесь, что в RAW лежит нужный батч:
 

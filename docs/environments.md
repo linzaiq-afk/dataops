@@ -86,8 +86,8 @@ service container. Пароли Dev/Prod в репозиторий не попа
 При merge в `main` в целевую ветку попадают **артефакты кода**, а не данные:
 
 - DAG и ingestion: `dag_orchestrator.py`, `ingestion/*.py`, `scripts/*.py`;
-- dbt-проект: `dbt/models/**` (сейчас `stg_orders`), `dbt/models/sources.yml`,
-  тесты в `schema.yml`;
+- dbt-проект: `dbt/models/**` (сейчас `stg_orders`, `stg_customers`, `stg_returns`),
+  `dbt/models/sources.yml`, тесты в `schema.yml` и `dbt/tests/**`;
 - SQL-инициализация: `sql/init_ops.sql`, `sql/init_raw.sql`;
 - документация: `docs/**`, `README.md`.
 
