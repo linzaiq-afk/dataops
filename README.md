@@ -213,9 +213,14 @@ python ingestion/load_returns.py --date 2099-01-01
 
 ```powershell
 Copy-Item dbt/profiles.yml.example dbt/profiles.yml
-# при необходимости поправьте host/port; пароль берётся из POSTGRES_PASSWORD
+# при необходимости поправьте host/port; пароль и порт берутся из .env
 $env:POSTGRES_PASSWORD = (Get-Content .env | Where-Object { $_ -match '^POSTGRES_PASSWORD=' }) -replace '^POSTGRES_PASSWORD=', ''
+$env:POSTGRES_PORT = (Get-Content .env | Where-Object { $_ -match '^POSTGRES_PORT=' }) -replace '^POSTGRES_PORT=', ''
 ```
+
+Если порт `5432` занят локальным PostgreSQL, укажите в `.env`
+`POSTGRES_PORT=5433`: docker-compose и `dbt/profiles.yml.example` читают
+это значение автоматически.
 
 `dbt/profiles.yml` в `.gitignore`, потому что содержит параметры подключения.
 
