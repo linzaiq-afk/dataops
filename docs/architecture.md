@@ -6,20 +6,20 @@
 flowchart TD
     A["Sources: PostgreSQL / DummyJSON / CSV"] --> B["Ingestion: Python"]
     B --> C["RAW: raw_orders, raw_customers, raw_returns, raw_inventory"]
-    C --> D["STAGING: stg_orders, stg_customers, stg_returns, stg_inventory"]
+    C --> D["STAGING: stg_orders, stg_customers, stg_returns"]
     D --> E["CORE: fact_orders, dim_customers, dim_products, fact_returns"]
     E --> F["MART: mart_sales_daily, mart_product_performance, mart_customer_metrics"]
     F --> G["BI / Analytics"]
 ```
 
-## Что реализовано к лабораторной №4
+## Что реализовано к лабораторной №6
 
 | Слой | Статус | Файлы |
 |---|---|---|
 | Источники | готово | PostgreSQL `ops`, DummyJSON API, returns CSV |
 | Ingestion | готово | `ingestion/load_ops_snapshot.py`, `ingestion/load_inventory.py`, `ingestion/load_returns.py` |
 | RAW | готово | `sql/init_raw.sql`: `raw_orders`, `raw_customers`, `raw_returns`, `raw_inventory` |
-| STAGING | готово | `dbt/models/staging/stg_orders.sql` |
+| STAGING | готово | `dbt/models/staging/stg_orders.sql`, `stg_customers.sql`, `stg_returns.sql` + 16 тестов |
 | CORE | план | следующие лабораторные |
 | MART | план | следующие лабораторные |
 | BI | план | следующие лабораторные |
@@ -51,5 +51,5 @@ load_ops_snapshot → load_api_inventory → load_returns
 | Окружение | Данные | Что происходит |
 |---|---|---|
 | DEV | sample 200 строк | разработка и ручные запуски скриптов |
-| CI | sample | автоматические проверки (следующая лаба) |
+| CI | sample | GitHub Actions: `python-checks` + `dbt-checks` (freshness, parse, compile, run, test) |
 | PROD | полный Olist | ежедневный pipeline и обновление витрин |

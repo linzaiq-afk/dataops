@@ -1,4 +1,4 @@
-# DataOps Labs 2–4 — учебный E-commerce pipeline
+# DataOps Labs 1–6 — учебный E-commerce pipeline
 
 Учебный проект по дисциплине **«Основы DataOps»**. Репозиторий является форком
 курса [as4me/dataops](https://github.com/as4me/dataops); материалы лекций и практик
@@ -15,6 +15,8 @@
 | 2 | Жизненный цикл данных, Docker и PostgreSQL | 3 источника, схема слоёв, sample-данные Olist, PostgreSQL 16, схема `ops` |
 | 3 | Data Pipelines и оркестрация | идемпотентная загрузка returns, загрузчики API и ops, генератор CSV, оркестратор с retry/timeout |
 | 4 | Data as Code и Git | dbt-проект, `source()`/`stg_orders`, описания колонок, issue #3, schema change drill |
+| 5 | CI/CD | GitHub Actions на PR: `python-checks` + `dbt-checks` с PostgreSQL 16, sample-данными и запуском `dbt run/test` |
+| 6 | Data Quality | 16 dbt-тестов, 6 измерений качества, freshness 24/48ч, демо orphan FK и устаревших данных |
 
 ---
 
@@ -62,11 +64,17 @@ flowchart LR
 ├── dbt/
 │   ├── dbt_project.yml
 │   ├── profiles.yml.example  # шаблон подключения (profiles.yml в gitignore)
-│   └── models/
-│       ├── sources.yml
-│       └── staging/
-│           ├── stg_orders.sql
-│           └── schema.yml
+│   ├── models/
+│   │   ├── sources.yml
+│   │   └── staging/
+│   │       ├── stg_orders.sql
+│   │       ├── stg_customers.sql
+│   │       ├── stg_returns.sql
+│   │       └── schema.yml
+│   └── tests/                # singular-тесты dbt
+│       ├── assert_return_after_order.sql
+│       ├── assert_refund_amount_positive.sql
+│       └── assert_approved_after_purchase.sql
 ├── docs/                     # ТЗ, архитектура, отчёты по лабам, защита
 ├── ingestion/
 │   ├── db.py                 # общие настройки подключения
@@ -205,9 +213,14 @@ python ingestion/load_returns.py --date 2099-01-01
 
 ```powershell
 Copy-Item dbt/profiles.yml.example dbt/profiles.yml
-# при необходимости поправьте host/port; пароль берётся из POSTGRES_PASSWORD
+# при необходимости поправьте host/port; пароль и порт берутся из .env
 $env:POSTGRES_PASSWORD = (Get-Content .env | Where-Object { $_ -match '^POSTGRES_PASSWORD=' }) -replace '^POSTGRES_PASSWORD=', ''
+$env:POSTGRES_PORT = (Get-Content .env | Where-Object { $_ -match '^POSTGRES_PORT=' }) -replace '^POSTGRES_PORT=', ''
 ```
+
+Если порт `5432` занят локальным PostgreSQL, укажите в `.env`
+`POSTGRES_PORT=5433`: docker-compose и `dbt/profiles.yml.example` читают
+это значение автоматически.
 
 `dbt/profiles.yml` в `.gitignore`, потому что содержит параметры подключения.
 
@@ -254,7 +267,7 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 2. **`dbt-checks`** — запускается после `python-checks`, поднимает
    PostgreSQL 16 как service container, создаёт схемы `ops`/`raw`,
    загружает sample-данные и фикстуры, выполняет `raw_quality_check`,
-   затем `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
+   затем `dbt source freshness`, `dbt parse`, `dbt compile`, `dbt run`, `dbt test`.
 
 CI не вызывает DummyJSON: товары берутся из
 `data/samples/inventory_sample.csv`, возвраты — из
@@ -292,15 +305,33 @@ pytest -q
 
 ---
 
-## Data Quality
+## Data Quality (лаба 6)
 
-Сейчас реализованы базовые проверки RAW (`scripts/raw_quality_check.py`):
-наличие данных, неотрицательный `refund_amount`, заполненный `order_id`,
-отсутствие дублей. В dbt добавлены тесты `not_null` и `unique` для `order_id`.
+Матрица тестов, измерения и результаты демо —
+в [docs/data-quality.md](docs/data-quality.md).
 
-В CI добавлены unit-тесты (`pytest`): настройки подключения, загрузчики,
-проверки RAW и целостность sample-данных. Data-тесты dbt запускаются на
-реальной базе в job `dbt-checks`.
+- **16 dbt-тестов**: 13 generic (`not_null`, `unique`, `relationships`,
+  `accepted_values`) и 3 singular;
+- **6 измерений качества**: Completeness, Uniqueness, Referential Integrity,
+  Validity, Business Rules, Freshness;
+- **freshness**: `loaded_at_field: ingestion_timestamp`, WARN 24ч / ERROR 48ч;
+- в CI добавлен отдельный шаг `dbt source freshness`;
+- проверки RAW (`scripts/raw_quality_check.py`) остаются pre-dbt guard'ом.
+
+Запуск:
+
+```powershell
+dbt run               --project-dir dbt --profiles-dir dbt
+dbt test              --project-dir dbt --profiles-dir dbt
+dbt source freshness  --project-dir dbt --profiles-dir dbt
+```
+
+Демонстрация срабатывания:
+
+- **orphan FK**: заказ с несуществующим `customer_id` → тест `relationships`
+  падает с «Got 1 result»; после удаления заказа — снова 16 PASS;
+- **freshness**: устаревшие данные → `ERROR STALE`; отсутствующий CSV →
+  `load_returns` падает, и pipeline останавливается до `dbt run`.
 
 ---
 
@@ -312,6 +343,8 @@ pytest -q
 - Отдельного Prod-стенда нет: деплой после merge описан в
   `docs/environments.md` и `docs/runbooks/rollback.md`.
 - BI-дашборд пока не подключён.
+- DummyJSON может отвечать дольше 30 секунд: для локальных демо используется
+  JSON-фикстура через `DUMMYJSON_URL`, в CI внешний API не вызывается.
 
 ---
 
@@ -322,5 +355,6 @@ pytest -q
 - [Критерии оценки](docs/GRADING.md)
 - [Архитектура](docs/architecture.md)
 - [Источники данных](docs/sources.md)
+- [Data Quality: матрица тестов](docs/data-quality.md)
 - [Окружения Dev/CI/Prod](docs/environments.md)
 - [Runbook отката](docs/runbooks/rollback.md)
